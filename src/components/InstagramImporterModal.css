@@ -1,0 +1,786 @@
+/* ==========================================================================
+   Instagram Saved Music Importer — Strictly Scoped Styles (.ig-imp-*)
+   Reuses Dhun's Editorial Design System CSS variables for Light & Dark modes.
+   ========================================================================== */
+
+.ig-imp-modal {
+  max-width: 780px;
+  width: 100%;
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+  padding: 22px 24px;
+}
+
+.ig-imp-header-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ig-imp-header-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-main);
+  flex-shrink: 0;
+}
+
+.ig-imp-header-sub {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.ig-imp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+
+/* Segmented Tabs (Method A / Method B) */
+.ig-imp-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: var(--border-subtle);
+}
+
+.ig-imp-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out),
+              box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.ig-imp-tab:hover {
+  color: var(--text-main);
+}
+
+.ig-imp-tab.active {
+  background: var(--bg-surface);
+  color: var(--text-main);
+  box-shadow: var(--shadow-sm);
+  border: var(--border-hairline);
+}
+
+/* Privacy / Info Callout Boxes */
+.ig-imp-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.ig-imp-callout strong {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.ig-imp-callout-warn {
+  border-color: rgba(217, 119, 6, 0.35);
+  background: rgba(217, 119, 6, 0.08);
+  color: var(--text-main);
+}
+
+.ig-imp-callout-error {
+  border-color: rgba(225, 29, 72, 0.35);
+  background: rgba(225, 29, 72, 0.08);
+  color: var(--accent-red);
+}
+
+.ig-imp-callout-success {
+  border-color: rgba(22, 163, 74, 0.35);
+  background: rgba(22, 163, 74, 0.08);
+  color: var(--text-main);
+}
+
+.ig-imp-callout-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Dropzone */
+.ig-imp-dropzone {
+  border: 1.5px dashed var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  padding: 26px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out),
+              background var(--duration-fast) var(--ease-out);
+}
+
+.ig-imp-dropzone:hover,
+.ig-imp-dropzone.dragging {
+  border-color: var(--text-main);
+  background: var(--bg-hover);
+}
+
+.ig-imp-dropzone-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.ig-imp-dropzone-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ig-imp-file-input {
+  display: none;
+}
+
+/* Screenshot Preview Grid */
+.ig-imp-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ig-imp-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+}
+
+.ig-imp-preview-card {
+  position: relative;
+  border-radius: var(--radius-sm);
+  border: var(--border-subtle);
+  background: var(--bg-subtle);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ig-imp-preview-img-wrap {
+  width: 100%;
+  aspect-ratio: 9 / 14;
+  background: var(--bg-canvas);
+  overflow: hidden;
+}
+
+.ig-imp-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ig-imp-preview-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: rgba(18, 18, 20, 0.85);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.ig-imp-preview-remove:hover {
+  transform: scale(1.08);
+}
+
+.ig-imp-preview-meta {
+  padding: 5px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ig-imp-preview-name {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ig-imp-preview-size {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+/* Options Checkboxes */
+.ig-imp-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.ig-imp-checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.ig-imp-checkbox-row input[type="checkbox"] {
+  margin-top: 2px;
+  accent-color: var(--text-main);
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.ig-imp-checkbox-row span strong {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+/* Textarea for Method B */
+.ig-imp-textarea {
+  width: 100%;
+  min-height: 130px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.ig-imp-textarea:focus {
+  outline: none;
+  border-color: var(--text-main);
+}
+
+.ig-imp-input {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+}
+
+.ig-imp-input:focus {
+  outline: none;
+  border-color: var(--text-main);
+}
+
+/* Progress Bar */
+.ig-imp-progress-card {
+  padding: 18px 16px;
+  border-radius: var(--radius-md);
+  border: var(--border-subtle);
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ig-imp-progress-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.ig-imp-progress-pct {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ig-imp-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--border-color);
+  overflow: hidden;
+}
+
+.ig-imp-progress-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--text-main);
+  transition: width 220ms var(--ease-out);
+}
+
+/* Review Summary Metrics */
+.ig-imp-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.ig-imp-stat {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ig-imp-stat-val {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  line-height: 1.1;
+  color: var(--text-main);
+}
+
+.ig-imp-stat-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.ig-imp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ig-imp-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Results Table */
+.ig-imp-table-wrap {
+  border: var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+  background: var(--bg-surface);
+  max-height: 330px;
+  overflow-y: auto;
+}
+
+.ig-imp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.ig-imp-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: var(--border-subtle);
+}
+
+.ig-imp-table tbody tr {
+  border-bottom: var(--border-hairline);
+}
+
+.ig-imp-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.ig-imp-table tbody tr.is-duplicate {
+  background: rgba(217, 119, 6, 0.05);
+}
+
+.ig-imp-table td {
+  padding: 10px;
+  vertical-align: top;
+  color: var(--text-main);
+}
+
+.ig-imp-song-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 170px;
+}
+
+.ig-imp-song-check {
+  margin-top: 3px;
+  accent-color: var(--text-main);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ig-imp-song-title {
+  font-weight: 600;
+  color: var(--text-main);
+  line-height: 1.3;
+}
+
+.ig-imp-song-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.ig-imp-warn-text {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #b45309;
+}
+
+.app-root.dark .ig-imp-warn-text {
+  color: #fbbf24;
+}
+
+/* Status Badges */
+.ig-imp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.ig-imp-badge-matched {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+.app-root.dark .ig-imp-badge-matched {
+  color: #4ade80;
+}
+
+.ig-imp-badge-review {
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+}
+
+.app-root.dark .ig-imp-badge-review {
+  color: #fbbf24;
+}
+
+.ig-imp-badge-unmatched {
+  background: rgba(225, 29, 72, 0.12);
+  color: var(--accent-red);
+}
+
+.ig-imp-badge-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.ig-imp-badge-meta a {
+  color: var(--text-secondary);
+  text-decoration: underline;
+}
+
+.ig-imp-row-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+/* Manual Search Drawer */
+.ig-imp-search-panel {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: var(--border-subtle);
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ig-imp-search-row {
+  display: flex;
+  gap: 8px;
+}
+
+.ig-imp-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.ig-imp-search-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: var(--border-hairline);
+}
+
+.ig-imp-search-thumb {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-xs);
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--bg-canvas);
+}
+
+.ig-imp-search-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.ig-imp-search-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ig-imp-search-artist {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Conflict Dialog Box */
+.ig-imp-conflict-card {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: var(--border-subtle);
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ig-imp-radio-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: var(--border-subtle);
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+
+.ig-imp-radio-card.selected {
+  border-color: var(--text-main);
+}
+
+/* Buttons */
+.ig-imp-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border-radius: var(--radius-pill);
+  background: var(--text-main);
+  color: var(--bg-canvas);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: opacity var(--duration-fast) var(--ease-out),
+              transform var(--duration-fast) var(--ease-out);
+}
+
+.ig-imp-btn-primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.ig-imp-btn-primary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.ig-imp-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ig-imp-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  border: var(--border-subtle);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.ig-imp-btn-secondary:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.ig-imp-btn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  padding: 0;
+}
+
+.ig-imp-btn-sm {
+  padding: 5px 9px;
+  font-size: 11.5px;
+  border-radius: var(--radius-sm);
+}
+
+.ig-imp-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 14px;
+  margin-top: 4px;
+  border-top: var(--border-hairline);
+}
+
+.ig-imp-footer-right {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Mobile Responsive Refinements */
+@media (max-width: 640px) {
+  .ig-imp-modal {
+    padding: 18px 16px;
+    max-height: calc(100dvh - 16px);
+  }
+
+  .ig-imp-tabs {
+    grid-template-columns: 1fr;
+  }
+
+  .ig-imp-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .ig-imp-table thead {
+    display: none;
+  }
+
+  .ig-imp-table tbody tr {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .ig-imp-table td {
+    padding: 0;
+  }
+
+  .ig-imp-row-actions {
+    width: 100%;
+  }
+
+  .ig-imp-row-actions button {
+    flex: 1;
+  }
+
+  .ig-imp-search-row {
+    flex-direction: column;
+  }
+
+  .ig-imp-footer-right {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+/* Trigger button spacing helper on Library header */
+.ig-imp-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}

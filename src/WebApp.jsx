@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
-import { ChevronLeft, Sun, Moon, Search, SkipBack, Pause, Play, SkipForward, Music2, ArrowLeft, Mic2, ListMusic, Plus, Trash2, Check, House, Library, Play as PlayIcon, Heart, Maximize2, Minimize2, Repeat, Repeat1, ChevronUp, Clock, Sparkles, Coffee, Settings, X, Menu, Volume2, Smartphone, Download, RefreshCw, Upload, Share2 } from 'lucide-react'
+import { ChevronLeft, Sun, Moon, Search, SkipBack, Pause, Play, SkipForward, Music2, ArrowLeft, Mic2, ListMusic, Plus, Trash2, Check, House, Library, Play as PlayIcon, Heart, Maximize2, Minimize2, Repeat, Repeat1, ChevronUp, Clock, Sparkles, Coffee, Settings, X, Menu, Volume2, Smartphone, Download, RefreshCw, Upload, Share2, Camera } from 'lucide-react'
 import { Capacitor } from '@capacitor/core'
 import { LiquidPageTransition } from 'motion-organic'
 import './Web.css'
@@ -8,6 +8,7 @@ import qrCode from '../qr.png'
 import { immersionEngine } from './utils/immersionEngine'
 import { DEFAULT_CURATED_PLAYLISTS } from './data/defaultPlaylists'
 import { initBackgroundAudioShield, startAudioKeeper, pauseAudioKeeper } from './utils/backgroundAudio'
+import InstagramImporterModal from './components/InstagramImporterModal'
 
 initBackgroundAudioShield()
 
@@ -321,6 +322,7 @@ export default function WebApp() {
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [showSettingsModal, setShowSettingsModal] = useState(false)
   const [showSyncModal, setShowSyncModal] = useState(false)
+  const [showInstagramImporter, setShowInstagramImporter] = useState(false)
   const [syncCodeInput, setSyncCodeInput] = useState('')
   const [syncStatusMsg, setSyncStatusMsg] = useState(null)
   const [gestureToast, setGestureToast] = useState(null)
@@ -1312,6 +1314,105 @@ export default function WebApp() {
     })
     showGestureFeedback('Γ£ô Synced 6 Curated Web Playlists (48 Tracks)')
   }
+
+  const instagramLocalCatalog = useMemo(() => {
+    const seen = new Set()
+    const pool = [
+      ...playlists.flatMap(p => p.songs || []),
+      ...likedSongs,
+      ...recentlyPlayed,
+      ...DEFAULT_CURATED_PLAYLISTS.flatMap(p => p.songs || []),
+      ...FALLBACK_CATEGORIES.flatMap(c => c.songs || [])
+    ]
+    const deduped = []
+    for (const song of pool) {
+      if (song?.id && !seen.has(song.id)) {
+        seen.add(song.id)
+        deduped.push(song)
+      }
+    }
+    return deduped
+  }, [playlists, likedSongs, recentlyPlayed])
+
+  const searchPlayableTracksForImport = useCallback(async (query) => {
+    const trimmed = String(query || '').trim()
+    if (!trimmed) return []
+    const apiKey = getApiKey()
+    let isRateLimited = false
+    try { isRateLimited = sessionStorage.getItem('dhun_api_rate_limited') === 'true' } catch { /* ignore */ }
+    if (!apiKey || isRateLimited) return []
+    try {
+      const response = await fetchWithRetry(
+        buildApiUrl(`/search?part=snippet&q=${encodeURIComponent(trimmed)}&type=video&videoEmbeddable=true&maxResults=6`)
+      )
+      const data = await response.json()
+      if (data.error) return []
+      return (data.items || [])
+        .filter(item => item.id?.videoId)
+        .map(item => ({
+          id: item.id.videoId,
+          title: item.snippet.title,
+          artist: item.snippet.channelTitle,
+          thumbnail: item.snippet.thumbnails.high?.url || item.snippet.thumbnails.default?.url
+        }))
+    } catch {
+      return []
+    }
+  }, [])
+
+  const handleInstagramImportConfirm = useCallback(({ mode, targetPlaylistId, folderName, tracks }) => {
+    const incoming = Array.isArray(tracks) ? tracks : []
+    const existingTarget = mode === 'append' && targetPlaylistId
+      ? playlists.find(p => p.id === targetPlaylistId)
+      : null
+
+    const resultPlaylistId = existingTarget ? existingTarget.id : (targetPlaylistId || `ig-${Date.now()}`)
+    const resultPlaylistName = existingTarget ? existingTarget.name : (folderName || 'Instagram Saved Music')
+
+    const existingIds = new Set(existingTarget ? (existingTarget.songs || []).map(s => s.id) : [])
+    const toAdd = []
+    let skippedDuplicates = 0
+
+    for (const t of incoming) {
+      if (!t?.id) continue
+      if (existingIds.has(t.id)) {
+        skippedDuplicates++
+      } else {
+        existingIds.add(t.id)
+        toAdd.push(t)
+      }
+    }
+
+    const addedCount = toAdd.length
+
+    setPlaylists(prev => {
+      if (mode === 'append' && targetPlaylistId) {
+        return prev.map(p => {
+          if (p.id !== targetPlaylistId) return p
+          const liveIds = new Set((p.songs || []).map(s => s.id))
+          const uniqueNew = toAdd.filter(t => !liveIds.has(t.id))
+          return { ...p, songs: [...(p.songs || []), ...uniqueNew] }
+        })
+      }
+
+      return [
+        ...prev,
+        {
+          id: resultPlaylistId,
+          name: resultPlaylistName,
+          description: 'Imported from Instagram Saved Music',
+          songs: toAdd
+        }
+      ]
+    })
+
+    return {
+      playlistId: resultPlaylistId,
+      playlistName: resultPlaylistName,
+      addedCount,
+      skippedDuplicates
+    }
+  }, [playlists])
 
   const generateSyncCode = () => {
     try {
@@ -2622,6 +2723,10 @@ export default function WebApp() {
                         <span className="playlists-subtitle">Personal Audio Libraries</span>
                       </div>
                       <div className="playlists-header-actions">
+                        <button onClick={() => setShowInstagramImporter(true)} className="import-playlists-btn ig-imp-trigger-btn" title="Import saved music from Instagram screenshots or exports">
+                          <Camera size={14} />
+                          <span>Import from Instagram</span>
+                        </button>
                         <button onClick={importWebPlaylists} className="import-playlists-btn" title="Import web curated playlists">
                           <RefreshCw size={14} />
                           <span>Import Web Playlists</span>
@@ -3463,6 +3568,23 @@ export default function WebApp() {
               </div>
             </div>
           </div>
+        )}
+
+        {showInstagramImporter && (
+          <InstagramImporterModal
+            isOpen={showInstagramImporter}
+            onClose={(openPlaylistId) => {
+              setShowInstagramImporter(false)
+              if (typeof openPlaylistId === 'string' && openPlaylistId) {
+                setSelectedPlaylistId(openPlaylistId)
+              }
+            }}
+            existingPlaylists={playlists}
+            existingLiked={likedSongs}
+            localCatalog={instagramLocalCatalog}
+            searchPlayableTracks={searchPlayableTracksForImport}
+            onConfirmImport={handleInstagramImportConfirm}
+          />
         )}
       </div>
     </div>

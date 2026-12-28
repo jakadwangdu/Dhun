@@ -17,7 +17,8 @@
     "lucide-react": "^1.20.0",
     "motion-organic": "^1.0.0",
     "react": "^19.2.6",
-    "react-dom": "^19.2.6"
+    "react-dom": "^19.2.6",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
