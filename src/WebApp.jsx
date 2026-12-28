@@ -1367,7 +1367,7 @@ export default function WebApp() {
       : null
 
     const resultPlaylistId = existingTarget ? existingTarget.id : (targetPlaylistId || `ig-${Date.now()}`)
-    const resultPlaylistName = existingTarget ? existingTarget.name : (folderName || 'Instagram Saved Music')
+    const resultPlaylistName = existingTarget ? existingTarget.name : (folderName || 'inport')
 
     const existingIds = new Set(existingTarget ? (existingTarget.songs || []).map(s => s.id) : [])
     const toAdd = []
@@ -1511,24 +1511,54 @@ export default function WebApp() {
     }))
   }
 
-  const playPlaylistSong = (song, playlist) => {
+  const playPlaylistSong = async (song, playlist) => {
     if (isLongPress.current) {
       isLongPress.current = false
       return
     }
-    addToRecent(song)
-    setQueue(playlist.songs)
+    let resolvedSong = song
+    if (song?.id && String(song.id).startsWith('ig-meta-')) {
+      const localMatch = instagramLocalCatalog.find(
+        s => !String(s.id).startsWith('ig-meta-') &&
+          s.title?.toLowerCase().includes((song.title || '').toLowerCase())
+      )
+      if (localMatch) {
+        resolvedSong = localMatch
+      } else {
+        const ytResults = await searchPlayableTracksForImport(`${song.title} ${song.artist || ''}`)
+        if (ytResults.length > 0 && ytResults[0].id) {
+          resolvedSong = { ...song, id: ytResults[0].id, thumbnail: ytResults[0].thumbnail || song.thumbnail, needsPlaybackMatch: false }
+          setPlaylists(prev => prev.map(p =>
+            p.id !== playlist.id ? p : {
+              ...p,
+              songs: p.songs.map(s => s.id === song.id ? resolvedSong : s)
+            }
+          ))
+        } else {
+          setErrorMsg('No YouTube stream matched yet. Add a YouTube API key in Settings or search this track in Explore.')
+          setTimeout(() => setErrorMsg(null), 5000)
+          return
+        }
+      }
+    }
+    addToRecent(resolvedSong)
+    setQueue(playlist.songs.map(s => s.id === song.id ? resolvedSong : s))
     const idx = playlist.songs.findIndex(s => s.id === song.id)
-    setCurrentTrackIndex(idx)
-    actuallyPlay(song)
+    setCurrentTrackIndex(idx >= 0 ? idx : 0)
+    actuallyPlay(resolvedSong)
   }
 
   const playPlaylist = (playlist) => {
     if (playlist.songs.length === 0) return
-    addToRecent(playlist.songs[0])
-    setQueue(playlist.songs)
+    const playableSongs = playlist.songs.filter(s => !String(s.id || '').startsWith('ig-meta-'))
+    if (playableSongs.length === 0) {
+      playPlaylistSong(playlist.songs[0], playlist)
+      return
+    }
+    addToRecent(playableSongs[0])
+    setQueue(playableSongs)
     setCurrentTrackIndex(0)
-    actuallyPlay(playlist.songs[0])
+    actuallyPlay(playableSongs[0])
   }
 
   const playTrackFromHeader = (track) => {

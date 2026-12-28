@@ -29,11 +29,20 @@ import {
 } from '../utils/instagramMusicParser'
 import {
   matchSongEntry,
-  searchMusicBrainz,
+  searchAccurateMetadata,
   findInLocalCatalog
 } from '../utils/musicMatcher'
 
-const DEFAULT_FOLDER_NAME = 'Instagram Saved Music'
+const DEFAULT_FOLDER_NAME = 'inport'
+
+function createMetaTrackId(title, artist) {
+  let hash = 0
+  const str = `${(title || '').toLowerCase().trim()}::${(artist || '').toLowerCase().trim()}`
+  for (let i = 0; i < str.length; i++) {
+    hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0
+  }
+  return `ig-meta-${Math.abs(hash).toString(36)}`
+}
 
 function formatBytes(bytes) {
   if (!bytes) return '0 KB'
@@ -77,8 +86,12 @@ export default function InstagramImporterModal({
   const [infoError, setInfoError] = useState(null)
   const infoFileInputRef = useRef(null)
 
-  // Privacy Consent for optional external MusicBrainz lookup
+  // Privacy Consent for optional external metadata lookup (iTunes Search + MusicBrainz)
   const [allowMusicBrainz, setAllowMusicBrainz] = useState(true)
+
+  // Target folder name (defaults to "inport")
+  const [targetFolderName, setTargetFolderName] = useState(DEFAULT_FOLDER_NAME)
+  const [ocrModelLabel, setOcrModelLabel] = useState('')
 
   // Processing Progress State
   const [progressPct, setProgressPct] = useState(0)
@@ -140,10 +153,11 @@ export default function InstagramImporterModal({
   }, [isOpen, step, onClose])
 
   const existingDefaultFolder = useMemo(() => {
+    const clean = (targetFolderName || DEFAULT_FOLDER_NAME).trim().toLowerCase()
     return existingPlaylists.find(
-      (p) => (p.name || '').trim().toLowerCase() === DEFAULT_FOLDER_NAME.toLowerCase()
+      (p) => (p.name || '').trim().toLowerCase() === clean
     ) || null
-  }, [existingPlaylists])
+  }, [existingPlaylists, targetFolderName])
 
   const addScreenshotFiles = useCallback((fileList) => {
     setUploadError(null)
@@ -262,7 +276,7 @@ export default function InstagramImporterModal({
       setProgressPct(pct)
       setProgressMsg(
         allowMusicBrainz
-          ? `Matching (${i + 1}/${dedupedInitial.length}): "${item.title}" via MusicBrainz & library...`
+          ? `Fetching accurate song name (${i + 1}/${dedupedInitial.length}): "${item.title}"...`
           : `Matching (${i + 1}/${dedupedInitial.length}): "${item.title}" in library...`
       )
 
@@ -301,15 +315,17 @@ export default function InstagramImporterModal({
 
     try {
       const files = screenshots.map((s) => s.file)
-      const { results, errors } = await runLocalOcrBatch(files, {
+      const { results, errors, modelLabel } = await runLocalOcrBatch(files, {
         preprocess: preprocessEnabled,
         binarize: binarizeEnabled,
         signal: controller.signal,
-        onProgress: ({ progress, message }) => {
+        onProgress: ({ progress, message, modelLabel: label }) => {
+          if (label) setOcrModelLabel(label)
           setProgressPct(Math.max(2, Math.round(progress * 50)))
           setProgressMsg(message)
         }
       })
+      if (modelLabel) setOcrModelLabel(modelLabel)
 
       if (controller.signal.aborted) return
 
@@ -381,28 +397,30 @@ export default function InstagramImporterModal({
   // Review screen stats
   const stats = useMemo(() => {
     const total = entries.length
-    const matched = entries.filter((e) => e.matchStatus === 'matched').length
-    const needsReview = entries.filter((e) => e.matchStatus === 'needs_review' || e.matchStatus === 'metadata_only').length
+    const matched = entries.filter((e) => e.matchStatus === 'matched' || e.matchStatus === 'metadata_only').length
+    const needsReview = entries.filter((e) => e.matchStatus === 'needs_review' || e.matchStatus === 'unmatched').length
     const duplicates = entries.filter((e) => Boolean(e.duplicateType)).length
-    const selected = entries.filter((e) => e.selected && e.playable).length
+    const selected = entries.filter((e) => e.selected).length
     return { total, matched, needsReview, duplicates, selected }
   }, [entries])
 
   const toggleSelectEntry = (id) => {
     setEntries((prev) =>
-      prev.map((e) => {
-        if (e.id !== id) return e
-        if (!e.playable) return e
-        return { ...e, selected: !e.selected }
-      })
+      prev.map((e) => (e.id === id ? { ...e, selected: !e.selected } : e))
     )
   }
 
   const selectByRule = (rule) => {
     setEntries((prev) =>
       prev.map((e) => {
+        if (rule === 'all') {
+          return { ...e, selected: Boolean(e.title) }
+        }
         if (rule === 'matched') {
-          return { ...e, selected: e.playable && e.matchStatus === 'matched' && !e.duplicateType }
+          return {
+            ...e,
+            selected: (e.matchStatus === 'matched' || e.matchStatus === 'metadata_only') && !e.duplicateType
+          }
         }
         if (rule === 'all_playable') {
           return { ...e, selected: e.playable && !e.duplicateType }
@@ -507,11 +525,12 @@ export default function InstagramImporterModal({
         }
       }
 
-      // Optional MusicBrainz metadata lookup if user allowed it
+      // Accurate metadata lookup across iTunes Search + MusicBrainz if user allowed it
       let mbItems = []
       if (allowMusicBrainz) {
         try {
-          mbItems = await searchMusicBrainz(q, '', { limit: 4 })
+          const res = await searchAccurateMetadata(q, '', { limit: 5 })
+          mbItems = res.results || []
         } catch {
           // Non-fatal
         }
@@ -570,14 +589,16 @@ export default function InstagramImporterModal({
           title: mbRec.title,
           artist: mbRec.artist,
           album: mbRec.album || e.album,
-          musicBrainzId: mbRec.musicBrainzId,
-          musicBrainzUrl: mbRec.musicBrainzUrl,
+          artwork: mbRec.artwork || e.artwork || null,
+          metadataSource: mbRec.source || 'musicbrainz',
+          musicBrainzId: mbRec.musicBrainzId || null,
+          musicBrainzUrl: mbRec.externalUrl || mbRec.musicBrainzUrl || null,
           confidence: mbRec.confidence,
           matchedTrack: localHit ? localHit.track : e.matchedTrack,
           playable: localHit ? true : e.playable,
           playSource: localHit ? 'library' : e.playSource,
           matchStatus: localHit ? 'matched' : 'metadata_only',
-          selected: Boolean(localHit)
+          selected: true
         }
       })
       return markDuplicates(updated, existingPlaylists, existingLiked)
@@ -586,9 +607,10 @@ export default function InstagramImporterModal({
 
   // Final Import execution
   const handleStartImport = () => {
-    const chosen = entries.filter((e) => e.selected && e.playable && e.matchedTrack?.id)
+    const chosen = entries.filter((e) => e.selected && e.title)
     if (chosen.length === 0) return
 
+    const desiredName = (targetFolderName || DEFAULT_FOLDER_NAME).trim() || DEFAULT_FOLDER_NAME
     if (existingDefaultFolder) {
       setConflictMode('append')
       setNewFolderName(getSuggestedFolderName(existingPlaylists))
@@ -596,19 +618,22 @@ export default function InstagramImporterModal({
       return
     }
 
-    finalizeImport({ mode: 'new', folderName: DEFAULT_FOLDER_NAME, chosen })
+    finalizeImport({ mode: 'new', folderName: desiredName, chosen })
   }
 
   const finalizeImport = ({ mode, folderName, chosen }) => {
-    const targetName = (folderName || DEFAULT_FOLDER_NAME).trim() || DEFAULT_FOLDER_NAME
+    const targetName = (folderName || targetFolderName || DEFAULT_FOLDER_NAME).trim() || DEFAULT_FOLDER_NAME
     const seenTrackIds = new Set()
     const seenKeys = new Set()
     const tracksToAdd = []
     let skippedDupes = 0
 
     for (const item of chosen) {
-      const trackId = item.matchedTrack.id
-      const key = getSongDedupeKey(item.matchedTrack.title, item.matchedTrack.artist)
+      const hasPlayable = Boolean(item.playable && item.matchedTrack?.id)
+      const trackId = hasPlayable ? item.matchedTrack.id : createMetaTrackId(item.title, item.artist)
+      const trackTitle = hasPlayable ? item.matchedTrack.title : item.title
+      const trackArtist = hasPlayable ? (item.matchedTrack.artist || item.artist || 'Unknown Artist') : (item.artist || 'Unknown Artist')
+      const key = getSongDedupeKey(trackTitle, trackArtist)
       if (seenTrackIds.has(trackId) || (key && seenKeys.has(key))) {
         skippedDupes++
         continue
@@ -617,14 +642,15 @@ export default function InstagramImporterModal({
       if (key) seenKeys.add(key)
 
       tracksToAdd.push({
-        id: item.matchedTrack.id,
-        title: item.matchedTrack.title,
-        artist: item.matchedTrack.artist || item.artist || 'Unknown Artist',
-        thumbnail:
-          item.matchedTrack.thumbnail ||
-          `https://i.ytimg.com/vi/${item.matchedTrack.id}/hqdefault.jpg`,
+        id: trackId,
+        title: trackTitle,
+        artist: trackArtist,
+        thumbnail: hasPlayable
+          ? (item.matchedTrack.thumbnail || `https://i.ytimg.com/vi/${trackId}/hqdefault.jpg`)
+          : (item.artwork || 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?q=80&w=300&auto=format&fit=crop'),
         ...(item.album ? { album: item.album } : {}),
         ...(item.musicBrainzId ? { musicBrainzId: item.musicBrainzId } : {}),
+        ...(hasPlayable ? {} : { needsPlaybackMatch: true }),
         importSource: 'instagram'
       })
     }
@@ -676,7 +702,7 @@ export default function InstagramImporterModal({
             </div>
             <div>
               <h3 className="coffee-modal-title">Import from Instagram</h3>
-              <span className="ig-imp-header-sub">Open-Source OCR &amp; MusicBrainz Matcher</span>
+              <span className="ig-imp-header-sub">LSTM Best OCR · iTunes + MusicBrainz Matcher</span>
             </div>
           </div>
           {step !== 'processing' && (
@@ -723,7 +749,7 @@ export default function InstagramImporterModal({
                   <div className="ig-imp-callout">
                     <ShieldCheck size={16} className="ig-imp-callout-icon" />
                     <div>
-                      <strong>100% private, on-device OCR.</strong> Screenshots are processed locally in your browser using open-source <strong>Tesseract.js</strong>. Your images are never uploaded to any third-party AI service.
+                      <strong>100% private, high-accuracy on-device OCR.</strong> Screenshots are processed locally in your browser using the open-source <strong>Tesseract.js LSTM Best</strong> model with layout filtering. Images are never uploaded to any third-party service.
                     </div>
                   </div>
 
@@ -851,7 +877,7 @@ export default function InstagramImporterModal({
                         onChange={(e) => setAllowMusicBrainz(e.target.checked)}
                       />
                       <span>
-                        <strong>Verify song metadata with MusicBrainz (open database)</strong> — sends only extracted song title/artist text (never images) to normalize spelling and calculate match confidence.
+                        <strong>Fetch accurate song names (iTunes + MusicBrainz)</strong> — sends only extracted song title/artist text (never images) to verify exact official song titles, artists, albums, and cover art.
                       </span>
                     </label>
                   </div>
@@ -920,7 +946,7 @@ export default function InstagramImporterModal({
                         onChange={(e) => setAllowMusicBrainz(e.target.checked)}
                       />
                       <span>
-                        <strong>Verify song metadata with MusicBrainz (open database)</strong> — normalizes spelling and assigns match confidence scores.
+                        <strong>Fetch accurate song names (iTunes + MusicBrainz)</strong> — normalizes spelling, pulls album art, and assigns match confidence scores.
                       </span>
                     </label>
                   </div>
@@ -984,22 +1010,39 @@ export default function InstagramImporterModal({
               <div className="ig-imp-callout">
                 <ShieldCheck size={15} className="ig-imp-callout-icon" />
                 <span>
-                  Only songs matched to a <strong>playable source</strong> in Dhun can be selected for import. A MusicBrainz metadata match alone does not provide playable audio — click <strong>Search</strong> on any unmatched song to link it.
+                  All selected songs will be saved into your folder below{ocrModelLabel ? ` (OCR: ${ocrModelLabel})` : ''}. Songs with a YouTube match play immediately; verified metadata-only songs resolve automatically when clicked or via <strong>Search</strong>.
                 </span>
+              </div>
+
+              <div className="ig-imp-toolbar">
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, flex: 1, minWidth: 220 }}>
+                  <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>Target folder:</span>
+                  <input
+                    type="text"
+                    className="ig-imp-input"
+                    value={targetFolderName}
+                    onChange={(e) => setTargetFolderName(e.target.value)}
+                    placeholder="inport"
+                    aria-label="Target playlist folder name"
+                  />
+                </label>
               </div>
 
               {entries.length > 0 && (
                 <>
                   <div className="ig-imp-toolbar">
                     <div className="ig-imp-toolbar-group">
+                      <button type="button" className="ig-imp-btn-secondary ig-imp-btn-sm" onClick={() => selectByRule('all')}>
+                        Select All
+                      </button>
                       <button type="button" className="ig-imp-btn-secondary ig-imp-btn-sm" onClick={() => selectByRule('matched')}>
-                        Select Matched
+                        Select Verified
                       </button>
                       <button type="button" className="ig-imp-btn-secondary ig-imp-btn-sm" onClick={() => selectByRule('all_playable')}>
-                        Select All Playable
+                        Select Playable
                       </button>
                       <button type="button" className="ig-imp-btn-secondary ig-imp-btn-sm" onClick={() => selectByRule('none')}>
-                        Clear Selection
+                        Clear
                       </button>
                     </div>
                     <span className="ig-imp-preview-size">
@@ -1081,13 +1124,16 @@ export default function InstagramImporterModal({
 
                       {manualResults.metadata.length > 0 && (
                         <div className="ig-imp-search-results">
-                          <span className="ig-imp-stat-label">MusicBrainz Metadata Only</span>
-                          {manualResults.metadata.map((rec) => (
-                            <div key={rec.musicBrainzId} className="ig-imp-search-item">
+                          <span className="ig-imp-stat-label">Verified Song Names (iTunes / MusicBrainz)</span>
+                          {manualResults.metadata.map((rec, idx) => (
+                            <div key={rec.musicBrainzId || rec.itunesTrackId || idx} className="ig-imp-search-item">
+                              {rec.artwork && (
+                                <img src={rec.artwork} alt="" className="ig-imp-search-thumb" />
+                              )}
                               <div className="ig-imp-search-info">
                                 <p className="ig-imp-search-title">{rec.title}</p>
                                 <p className="ig-imp-search-artist">
-                                  {rec.artist}{rec.album ? ` · ${rec.album}` : ''} · {rec.confidence}%
+                                  {rec.artist}{rec.album ? ` · ${rec.album}` : ''} · {rec.source} · {rec.confidence}%
                                 </p>
                               </div>
                               <button
@@ -1095,7 +1141,7 @@ export default function InstagramImporterModal({
                                 className="ig-imp-btn-secondary ig-imp-btn-sm"
                                 onClick={() => applyMetadataOnly(searchTargetEntry.id, rec)}
                               >
-                                Use Metadata
+                                Use Name
                               </button>
                             </div>
                           ))}
@@ -1146,11 +1192,10 @@ export default function InstagramImporterModal({
                                     <input
                                       type="checkbox"
                                       className="ig-imp-song-check"
-                                      checked={entry.selected && entry.playable}
-                                      disabled={!entry.playable}
+                                      checked={Boolean(entry.selected)}
                                       onChange={() => toggleSelectEntry(entry.id)}
                                       aria-label={`Select ${entry.title}`}
-                                      title={entry.playable ? 'Include in import' : 'Match a playable source first'}
+                                      title="Include in import folder"
                                     />
                                     <div>
                                       <div className="ig-imp-song-title">{entry.title}</div>
@@ -1200,8 +1245,8 @@ export default function InstagramImporterModal({
                                   </span>
                                 )}
                                 {entry.matchStatus === 'metadata_only' && (
-                                  <span className="ig-imp-badge ig-imp-badge-review">
-                                    <AlertTriangle size={11} /> Metadata Only
+                                  <span className="ig-imp-badge ig-imp-badge-matched">
+                                    <CheckCircle2 size={11} /> Verified {entry.confidence > 0 ? `· ${entry.confidence}%` : ''}
                                   </span>
                                 )}
                                 {entry.matchStatus === 'unmatched' && (
@@ -1210,7 +1255,13 @@ export default function InstagramImporterModal({
                                   </span>
                                 )}
                                 <div className="ig-imp-badge-meta">
-                                  <span>{entry.playable ? `Playable (${entry.playSource})` : 'No playable source'}</span>
+                                  <span>
+                                    {entry.playable
+                                      ? `Playable (${entry.playSource})`
+                                      : entry.metadataSource
+                                      ? `${entry.metadataSource} name · pending stream`
+                                      : 'Pending stream match'}
+                                  </span>
                                   {entry.musicBrainzUrl && (
                                     <a href={entry.musicBrainzUrl} target="_blank" rel="noreferrer" title="View on MusicBrainz">
                                       <ExternalLink size={10} />
@@ -1325,7 +1376,7 @@ export default function InstagramImporterModal({
                   Imported into "{importSummary.playlistName}"
                 </strong>
                 <p>
-                  Added <strong>{importSummary.addedCount}</strong> unique playable song{importSummary.addedCount === 1 ? '' : 's'} to your library.
+                  Added <strong>{importSummary.addedCount}</strong> song{importSummary.addedCount === 1 ? '' : 's'} to your <strong>"{importSummary.playlistName}"</strong> folder.
                 </p>
                 {importSummary.skippedDuplicates > 0 && (
                   <p>Skipped {importSummary.skippedDuplicates} duplicate song{importSummary.skippedDuplicates === 1 ? '' : 's'}.</p>
@@ -1415,7 +1466,7 @@ export default function InstagramImporterModal({
                   type="button"
                   className="ig-imp-btn-primary"
                   onClick={() => {
-                    const chosen = entries.filter((e) => e.selected && e.playable && e.matchedTrack?.id)
+                    const chosen = entries.filter((e) => e.selected && e.title)
                     finalizeImport({
                       mode: conflictMode,
                       folderName: conflictMode === 'new' ? newFolderName : existingDefaultFolder?.name,
